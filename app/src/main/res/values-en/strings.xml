@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dinadasuna</string>
+    <string name="widget_today_label">Dinadasuna — Today</string>
+    <string name="widget_monthly_label">Dinadasuna — Monthly Calendar</string>
+    <string name="widget_events_label">Dinadasuna — Upcoming Events</string>
+    <string name="widget_poya_label">Dinadasuna — Next Poya Day</string>
+    <string name="widget_holiday_label">Dinadasuna — Next Holiday</string>
+</resources>

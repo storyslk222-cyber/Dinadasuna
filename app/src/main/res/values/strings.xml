@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">දිනදසුන</string>
+    <string name="widget_today_label">දිනදසුන — අද දිනය</string>
+    <string name="widget_monthly_label">දිනදසුන — මාසික දින දර්ශනය</string>
+    <string name="widget_events_label">දිනදසුන — ඉදිරි සිදුවීම්</string>
+    <string name="widget_poya_label">දිනදසුන — මීළඟ පෝය දිනය</string>
+    <string name="widget_holiday_label">දිනදසුන — මීළඟ නිවාඩු දිනය</string>
+</resources>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Elegant Warm Ivory Calendar Frame -->
+    <path
+        android:fillColor="#FAF6EE"
+        android:pathData="M31,34 C31,30.69 33.69,28 37,28 L71,28 C74.31,28 77,30.69 77,34 L77,72 C77,75.31 74.31,78 71,78 L37,78 C33.69,78 31,75.31 31,72 Z" />
+    <!-- Heritage Gold Top Header Band -->
+    <path
+        android:fillColor="#C99A3B"
+        android:pathData="M31,34 C31,30.69 33.69,28 37,28 L71,28 C74.31,28 77,30.69 77,34 L77,42 L31,42 Z" />
+    <!-- Calendar Rings -->
+    <path
+        android:fillColor="#F5E5B8"
+        android:pathData="M41,24 h4 a2,2 0 0,1 2,2 v8 a2,2 0 0,1 -2,2 h-4 a2,2 0 0,1 -2,-2 v-8 a2,2 0 0,1 2,-2 z" />
+    <path
+        android:fillColor="#F5E5B8"
+        android:pathData="M63,24 h4 a2,2 0 0,1 2,2 v8 a2,2 0 0,1 -2,2 h-4 a2,2 0 0,1 -2,-2 v-8 a2,2 0 0,1 2,-2 z" />
+    <!-- Radiant Full Moon & Lotus Emblem inside Calendar -->
+    <path
+        android:fillColor="#E5A91C"
+        android:pathData="M54,48 A11,11 0 1,1 53.99,48 Z" />
+    <!-- Minimalist Emerald Lotus Petals -->
+    <path
+        android:fillColor="#0B6B4F"
+        android:pathData="M54,53 C57,57 57,63 54,67 C51,63 51,57 54,53 Z" />
+    <path
+        android:fillColor="#0B6B4F"
+        android:pathData="M45,59 C49,60 52,63 54,67 C49,66 46,63 45,59 Z" />
+    <path
+        android:fillColor="#0B6B4F"
+        android:pathData="M63,59 C59,60 56,63 54,67 C59,66 62,63 63,59 Z" />
+</vector>

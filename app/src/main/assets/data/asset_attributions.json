@@ -1,0 +1,20 @@
+{
+  "monthlyPhotographs": [
+    { "month": 1, "asset": "drawable-nodpi/month_01_january.webp", "subject": "Misty Nuwara Eliya Tea Plantations at Sunrise", "origin": "Original AI-generated artwork created exclusively for Dinadasuna V1.0", "license": "Original Project Asset — Bundled Offline" },
+    { "month": 2, "asset": "drawable-nodpi/month_02_february.webp", "subject": "Sri Lankan National Flag & Independence Memorial Hall", "origin": "Original AI-generated artwork created exclusively for Dinadasuna V1.0", "license": "Original Project Asset — Bundled Offline" },
+    { "month": 3, "asset": "drawable-nodpi/month_03_march.webp", "subject": "Sigiriya Lion Rock Fortress & Water Gardens", "origin": "Original AI-generated artwork created exclusively for Dinadasuna V1.0", "license": "Original Project Asset — Bundled Offline" },
+    { "month": 4, "asset": "drawable-nodpi/month_04_april.webp", "subject": "Sinhala & Tamil New Year (Avurudu) Traditional Feast & Clay Milk Pot", "origin": "Original AI-generated artwork created exclusively for Dinadasuna V1.0", "license": "Original Project Asset — Bundled Offline" },
+    { "month": 5, "asset": "drawable-nodpi/month_05_may.webp", "subject": "Illuminated Sri Lankan Vesak Lanterns under Full Moon", "origin": "Original AI-generated artwork created exclusively for Dinadasuna V1.0", "license": "Original Project Asset — Bundled Offline" },
+    { "month": 6, "asset": "drawable-nodpi/month_06_june.webp", "subject": "Mihintale Sacred White Stupa & Stone Steps", "origin": "Original AI-generated artwork created exclusively for Dinadasuna V1.0", "license": "Original Project Asset — Bundled Offline" },
+    { "month": 7, "asset": "drawable-nodpi/month_07_july.webp", "subject": "Mirissa Tropical Beach & Coconut Palms at Golden Hour", "origin": "Original AI-generated artwork created exclusively for Dinadasuna V1.0", "license": "Original Project Asset — Bundled Offline" },
+    { "month": 8, "asset": "drawable-nodpi/month_08_august.webp", "subject": "Kandy Lake & Temple of the Sacred Tooth Relic at Twilight", "origin": "Original AI-generated artwork created exclusively for Dinadasuna V1.0", "license": "Original Project Asset — Bundled Offline" },
+    { "month": 9, "asset": "drawable-nodpi/month_09_september.webp", "subject": "Ella Nine Arch Bridge in Lush Mountain Mist", "origin": "Original AI-generated artwork created exclusively for Dinadasuna V1.0", "license": "Original Project Asset — Bundled Offline" },
+    { "month": 10, "asset": "drawable-nodpi/month_10_october.webp", "subject": "Deepavali Terracotta Oil Lamps & Floral Rangoli", "origin": "Original AI-generated artwork created exclusively for Dinadasuna V1.0", "license": "Original Project Asset — Bundled Offline" },
+    { "month": 11, "asset": "drawable-nodpi/month_11_november.webp", "subject": "Cascading Sri Lankan Highland Waterfall in Tropical Rainforest", "origin": "Original AI-generated artwork created exclusively for Dinadasuna V1.0", "license": "Original Project Asset — Bundled Offline" },
+    { "month": 12, "asset": "drawable-nodpi/month_12_december.webp", "subject": "Hill-Country Christmas Veranda Overlooking Misty Tea Hills", "origin": "Original AI-generated artwork created exclusively for Dinadasuna V1.0", "license": "Original Project Asset — Bundled Offline" }
+  ],
+  "fonts": [
+    { "name": "Noto Sans Sinhala", "author": "The Noto Project Authors (Google)", "license": "SIL Open Font License 1.1" },
+    { "name": "Noto Sans Tamil", "author": "The Noto Project Authors (Google)", "license": "SIL Open Font License 1.1" }
+  ]
+}
