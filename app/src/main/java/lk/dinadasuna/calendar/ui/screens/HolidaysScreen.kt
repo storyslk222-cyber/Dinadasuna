@@ -1,8 +1,10 @@
 package lk.dinadasuna.calendar.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -51,6 +54,7 @@ import lk.dinadasuna.calendar.data.model.SriLankanHoliday
 import lk.dinadasuna.calendar.localization.LocalStrings
 import lk.dinadasuna.calendar.ui.DinadasunaUiState
 import lk.dinadasuna.calendar.ui.components.HolidayClassificationsRow
+import lk.dinadasuna.calendar.ui.components.LunarNightMedallion
 import lk.dinadasuna.calendar.ui.components.MoonPhaseIcon
 import lk.dinadasuna.calendar.ui.components.isAppInDarkTheme
 import lk.dinadasuna.calendar.ui.theme.HolidayIndicatorColors
@@ -68,7 +72,7 @@ fun HolidaysScreen(
         (uiState.holidayMetadata?.verifiedYears ?: setOf(2026, 2027)).sorted()
     }
 
-    var selectedTab by remember { mutableIntStateOf(0) } // 0=All, 1=Poya & Lunar, 2=Upcoming
+    var selectedTab by remember { mutableIntStateOf(0) }
     var selectedYear by remember { mutableIntStateOf(if (2027 in verifiedYears) 2027 else verifiedYears.last()) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf<HolidayClassification?>(null) }
@@ -151,7 +155,7 @@ fun HolidaysScreen(
                                 fontWeight = FontWeight.Bold,
                                 color = if (active) MaterialTheme.colorScheme.onPrimary
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
                             )
                         }
                     }
@@ -164,8 +168,9 @@ fun HolidaysScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
         ) {
             val tabTitles = listOf(strings.tabAllHolidays, strings.tabPoyaLunar, strings.tabUpcoming)
             Row(modifier = Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -174,9 +179,9 @@ fun HolidaysScreen(
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable { selectedTab = idx },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         color = if (active) MaterialTheme.colorScheme.primary else Color.Transparent
                     ) {
                         Text(
@@ -197,7 +202,6 @@ fun HolidaysScreen(
 
         when (selectedTab) {
             0 -> {
-                // Search & Category filter row
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
@@ -238,7 +242,7 @@ fun HolidaysScreen(
                 }
 
                 LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 100.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 104.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (holidaysForSelectedYear.isEmpty()) {
@@ -279,11 +283,21 @@ fun HolidaysScreen(
             }
 
             1 -> {
-                // Dedicated Poya Calendar + Verified SLST Moon Phases
                 LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 100.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 104.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    // Night-Sky Hero Card for Next Poya Day
+                    uiState.nextPoya?.let { upcomingPoya ->
+                        item(key = "poya_hero_night") {
+                            NextPoyaNightHeroCard(
+                                poya = upcomingPoya,
+                                today = uiState.today,
+                                onClick = { onOpenHolidayOnCalendar(upcomingPoya.date) }
+                            )
+                        }
+                    }
+
                     item(key = "poya_header") {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
@@ -324,10 +338,11 @@ fun HolidaysScreen(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(18.dp))
                                 .clickable { onOpenHolidayOnCalendar(phase.date) },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(18.dp),
                             color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
                             shadowElevation = 1.dp
                         ) {
                             Row(
@@ -335,17 +350,12 @@ fun HolidaysScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                MoonPhaseIcon(
-                                    phase = phase.phase,
-                                    size = 22.dp,
-                                    goldColor = if (isDark) HolidayIndicatorColors.PoyaGoldDark
-                                    else HolidayIndicatorColors.PoyaGoldLight
-                                )
+                                LunarNightMedallion(phase = phase.phase, size = 38.dp)
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = strings.moonPhaseLabel(phase.phase),
                                         style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.Bold
                                     )
                                     Text(
                                         text = "${strings.formatDateFull(phase.date)} • ${phase.timeSlst} SLST",
@@ -356,6 +366,7 @@ fun HolidaysScreen(
                                         Text(
                                             text = note,
                                             style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.primary
                                         )
                                     }
@@ -371,9 +382,8 @@ fun HolidaysScreen(
             }
 
             else -> {
-                // Upcoming Holidays across verified years
                 LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 100.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 104.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(upcomingList, key = { it.id }) { holiday ->
@@ -388,6 +398,95 @@ fun HolidaysScreen(
                     item(key = "upcoming_sources") {
                         OfficialSourcesCard(uiState = uiState)
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NextPoyaNightHeroCard(
+    poya: SriLankanHoliday,
+    today: LocalDate,
+    onClick: () -> Unit
+) {
+    val strings = LocalStrings.current
+    val diff = ChronoUnit.DAYS.between(today, poya.date)
+    val countdown = when (diff) {
+        0L -> strings.todayTag
+        1L -> strings.tomorrowTag
+        else -> strings.inDays(diff)
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, Color(0xFFF6D57A).copy(alpha = 0.45f)),
+        shadowElevation = 4.dp
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(Color(0xFF141B36), Color(0xFF10342C), Color(0xFF1B2B24))
+                    )
+                )
+                .padding(18.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LunarNightMedallion(phase = MoonPhaseType.FULL_MOON, size = 56.dp)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = strings.nextPoyaTitle,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFF9D976)
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color(0xFFF9D976).copy(alpha = 0.22f)
+                        ) {
+                            Text(
+                                text = countdown,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFFFECB3),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = poya.localizedName(strings.language),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = strings.formatDateFull(poya.date),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFFDCE7E2)
+                    )
+                    Text(
+                        text = poya.localizedDescription(strings.language),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFB5C7C0),
+                        maxLines = 2
+                    )
                 }
             }
         }
@@ -410,10 +509,11 @@ private fun HolidayCardItem(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable(onClick = onOpenOnCalendar),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
@@ -427,15 +527,16 @@ private fun HolidayCardItem(
             ) {
                 Row(
                     modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = accent.copy(alpha = 0.14f)
+                        shape = RoundedCornerShape(14.dp),
+                        color = accent.copy(alpha = if (isDark) 0.22f else 0.12f),
+                        border = BorderStroke(0.8.dp, accent.copy(alpha = 0.35f))
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
@@ -447,6 +548,7 @@ private fun HolidayCardItem(
                             Text(
                                 text = strings.monthName(holiday.date.monthValue).take(4),
                                 style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
                                 color = accent
                             )
                         }
@@ -467,7 +569,7 @@ private fun HolidayCardItem(
                 }
 
                 if (holiday.isPoya) {
-                    MoonPhaseIcon(phase = MoonPhaseType.FULL_MOON, size = 20.dp, goldColor = poyaGold)
+                    MoonPhaseIcon(phase = MoonPhaseType.FULL_MOON, size = 22.dp, goldColor = poyaGold)
                 }
             }
 
@@ -508,12 +610,18 @@ private fun HolidayCardItem(
                         1L -> strings.tomorrowTag
                         else -> strings.inDays(diff)
                     }
-                    Text(
-                        text = countdown,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                    ) {
+                        Text(
+                            text = countdown,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
                 } else {
                     Spacer(modifier = Modifier.width(1.dp))
                 }
@@ -543,7 +651,7 @@ private fun OfficialSourcesCard(uiState: DinadasunaUiState) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 8.dp),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
     ) {
         Column(

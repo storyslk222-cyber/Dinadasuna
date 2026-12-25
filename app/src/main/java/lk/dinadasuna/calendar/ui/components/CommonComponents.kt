@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -40,12 +39,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import lk.dinadasuna.calendar.data.model.AppLanguage
 import lk.dinadasuna.calendar.data.model.HolidayClassification
 import lk.dinadasuna.calendar.data.model.MoonPhaseType
 import lk.dinadasuna.calendar.data.model.ThemeMode
@@ -68,11 +70,72 @@ fun formatTimeMinutes(totalMinutes: Int): String {
     return String.format(Locale.US, "%02d:%02d %s", hour12, min, amPm)
 }
 
+fun formatBuddhistEraLabel(beYear: Int, language: AppLanguage): String = when (language) {
+    AppLanguage.SINHALA -> "බු.ව. $beYear"
+    AppLanguage.ENGLISH -> "BE $beYear"
+    AppLanguage.TAMIL -> "பு.ஆ. $beYear"
+}
+
 @Composable
 fun isAppInDarkTheme(mode: ThemeMode): Boolean = when (mode) {
     ThemeMode.SYSTEM -> isSystemInDarkTheme()
     ThemeMode.LIGHT -> false
     ThemeMode.DARK -> true
+}
+
+/**
+ * Tinted rounded square icon container for luxury scannability across Settings & Reminders.
+ */
+@Composable
+fun TintedIconBadge(
+    icon: ImageVector,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 38.dp
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(12.dp))
+            .background(tint.copy(alpha = 0.13f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(size * 0.54f)
+        )
+    }
+}
+
+/**
+ * Radiant night-sky moon medallion for Poya & Lunar Phase cards.
+ */
+@Composable
+fun LunarNightMedallion(
+    phase: MoonPhaseType,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(Color(0xFF28355E), Color(0xFF10172B))
+                )
+            )
+            .border(1.dp, Color(0xFFF5CA61).copy(alpha = 0.35f), CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        MoonPhaseIcon(
+            phase = phase,
+            size = size * 0.56f,
+            goldColor = Color(0xFFFAD878)
+        )
+    }
 }
 
 /**
@@ -98,20 +161,28 @@ fun MoonPhaseIcon(
         )
         when (phase) {
             MoonPhaseType.FULL_MOON -> {
-                drawCircle(color = goldColor, radius = radius, center = center)
                 drawCircle(
-                    color = goldColor.copy(alpha = 0.35f),
-                    radius = radius + 1.5f,
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFFFFF3C4), goldColor),
+                        center = Offset(center.x - radius * 0.2f, center.y - radius * 0.2f),
+                        radius = radius * 1.3f
+                    ),
+                    radius = radius,
+                    center = center
+                )
+                drawCircle(
+                    color = goldColor.copy(alpha = 0.42f),
+                    radius = radius + 1.8f,
                     center = center,
-                    style = Stroke(width = 1.5f)
+                    style = Stroke(width = 1.6f)
                 )
             }
             MoonPhaseType.NEW_MOON -> {
-                drawCircle(color = strokeColor.copy(alpha = 0.2f), radius = radius, center = center)
-                drawCircle(color = strokeColor, radius = radius, center = center, style = Stroke(width = 1.8f))
+                drawCircle(color = strokeColor.copy(alpha = 0.22f), radius = radius, center = center)
+                drawCircle(color = goldColor.copy(alpha = 0.65f), radius = radius, center = center, style = Stroke(width = 1.6f))
             }
             MoonPhaseType.FIRST_QUARTER -> {
-                drawCircle(color = strokeColor.copy(alpha = 0.18f), radius = radius, center = center)
+                drawCircle(color = strokeColor.copy(alpha = 0.20f), radius = radius, center = center)
                 drawArc(
                     color = goldColor,
                     startAngle = -90f,
@@ -120,10 +191,10 @@ fun MoonPhaseIcon(
                     topLeft = oval.topLeft,
                     size = Size(oval.width, oval.height)
                 )
-                drawCircle(color = goldColor.copy(alpha = 0.7f), radius = radius, center = center, style = Stroke(width = 1.4f))
+                drawCircle(color = goldColor.copy(alpha = 0.72f), radius = radius, center = center, style = Stroke(width = 1.3f))
             }
             MoonPhaseType.LAST_QUARTER -> {
-                drawCircle(color = strokeColor.copy(alpha = 0.18f), radius = radius, center = center)
+                drawCircle(color = strokeColor.copy(alpha = 0.20f), radius = radius, center = center)
                 drawArc(
                     color = goldColor,
                     startAngle = 90f,
@@ -132,7 +203,7 @@ fun MoonPhaseIcon(
                     topLeft = oval.topLeft,
                     size = Size(oval.width, oval.height)
                 )
-                drawCircle(color = goldColor.copy(alpha = 0.7f), radius = radius, center = center, style = Stroke(width = 1.4f))
+                drawCircle(color = goldColor.copy(alpha = 0.72f), radius = radius, center = center, style = Stroke(width = 1.3f))
             }
         }
     }
@@ -155,7 +226,7 @@ fun HolidayClassificationBadge(
         color = accent.copy(alpha = if (isDark) 0.22f else 0.12f)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
@@ -212,11 +283,13 @@ fun MonthYearPickerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(26.dp),
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = strings.jumpToMonthYear,
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -268,7 +341,7 @@ fun MonthYearPickerDialog(
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(14.dp))
                                     .clickable {
                                         onSelect(YearMonth.of(selectedYear, month))
                                         onDismiss()
@@ -278,11 +351,11 @@ fun MonthYearPickerDialog(
                                             Modifier.border(
                                                 1.5.dp,
                                                 MaterialTheme.colorScheme.primary,
-                                                RoundedCornerShape(12.dp)
+                                                RoundedCornerShape(14.dp)
                                             )
                                         } else Modifier
                                     ),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
                                 else MaterialTheme.colorScheme.surfaceVariant
                             ) {
@@ -333,7 +406,8 @@ fun DeleteEventConfirmDialog(
     val strings = LocalStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(strings.confirmDeleteTitle) },
+        shape = RoundedCornerShape(24.dp),
+        title = { Text(strings.confirmDeleteTitle, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(

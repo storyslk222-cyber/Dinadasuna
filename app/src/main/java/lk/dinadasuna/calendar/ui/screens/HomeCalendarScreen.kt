@@ -1,7 +1,9 @@
 package lk.dinadasuna.calendar.ui.screens
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,24 +11,27 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -39,6 +44,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -76,8 +83,11 @@ import lk.dinadasuna.calendar.domain.RecurrenceEngine
 import lk.dinadasuna.calendar.localization.LocalStrings
 import lk.dinadasuna.calendar.ui.DinadasunaUiState
 import lk.dinadasuna.calendar.ui.components.HolidayClassificationsRow
+import lk.dinadasuna.calendar.ui.components.LunarNightMedallion
 import lk.dinadasuna.calendar.ui.components.MonthYearPickerDialog
 import lk.dinadasuna.calendar.ui.components.MoonPhaseIcon
+import lk.dinadasuna.calendar.ui.components.TintedIconBadge
+import lk.dinadasuna.calendar.ui.components.formatBuddhistEraLabel
 import lk.dinadasuna.calendar.ui.components.formatTimeMinutes
 import lk.dinadasuna.calendar.ui.components.isAppInDarkTheme
 import lk.dinadasuna.calendar.ui.theme.HolidayIndicatorColors
@@ -119,7 +129,6 @@ fun HomeCalendarScreen(
         pageCount = { TOTAL_MONTH_PAGES }
     )
 
-    // Synchronize pager -> ViewModel on user swipe
     LaunchedEffect(pagerState.currentPage) {
         val pageYm = pageToYearMonth(pagerState.currentPage)
         if (pageYm != uiState.currentMonth) {
@@ -127,7 +136,6 @@ fun HomeCalendarScreen(
         }
     }
 
-    // Synchronize ViewModel -> pager on programmatic month jump (e.g., Today, Holiday click, Picker)
     LaunchedEffect(uiState.currentMonth) {
         val target = yearMonthToPage(uiState.currentMonth)
         if (pagerState.currentPage != target) {
@@ -151,17 +159,29 @@ fun HomeCalendarScreen(
     val selectedHolidays = uiState.filteredHolidaysForDate(uiState.selectedDate)
     val selectedPhases = uiState.phasesForDate(uiState.selectedDate)
 
+    // Compute accurate Sri Lankan Buddhist Era (BE) using verified Vesak Poya date when available
+    val vesakForCurrentYear = remember(uiState.allHolidays, uiState.currentMonth.year) {
+        uiState.allHolidays.firstOrNull {
+            it.date.year == uiState.currentMonth.year && it.poyaKey == "VESAK"
+        }?.date
+    }
+    val beYear = remember(uiState.currentMonth, vesakForCurrentYear) {
+        val midMonth = uiState.currentMonth.atDay(15)
+        CalendarEngine.buddhistEraYear(midMonth, vesakForCurrentYear)
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(bottom = 104.dp)
+        contentPadding = PaddingValues(bottom = 112.dp)
     ) {
-        // 1. Dynamic Monthly Photographic Hero Banner (or Minimalist Header when toggled off)
+        // 1. Cinematic Photographic Monthly Hero Banner
         item(key = "hero_banner") {
             MonthlyHeroBanner(
                 currentMonth = uiState.currentMonth,
                 today = uiState.today,
+                buddhistEraYear = beYear,
                 showPhotos = uiState.preferences.showMonthlyPhotos,
                 monthTheme = monthTheme,
                 onOpenPicker = { showMonthYearPicker = true },
@@ -177,90 +197,107 @@ fun HomeCalendarScreen(
             )
         }
 
-        // 2. View Mode Switcher (Monthly | Weekly | Daily | Annual)
+        // 2. View Mode Switcher (slightly tucked into the hero transition when photos active)
         item(key = "view_mode_switcher") {
+            val topLift = if (uiState.preferences.showMonthlyPhotos) (-16).dp else 6.dp
             ViewModeSelectorRow(
                 activeMode = uiState.viewMode,
                 onSelect = onChangeViewMode,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                modifier = Modifier
+                    .offset(y = topLift)
+                    .padding(horizontal = 16.dp)
             )
         }
 
-        // 3. Primary Calendar View
+        // 3. Primary Floating Calendar Card
         item(key = "primary_calendar") {
-            when (uiState.viewMode) {
-                CalendarViewMode.MONTHLY -> {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp),
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        shadowElevation = 2.dp
-                    ) {
-                        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp)) {
-                            WeekdayHeaderRow(
-                                firstDayOfWeek = uiState.preferences.firstDayOfWeek,
-                                isDark = isDark
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            HorizontalPager(
-                                state = pagerState,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { page ->
-                                val pageYm = pageToYearMonth(page)
-                                MonthGridContent(
-                                    yearMonth = pageYm,
-                                    uiState = uiState,
-                                    isDark = isDark,
-                                    onSelectDate = onSelectDate
+            val cardOffset = if (uiState.preferences.showMonthlyPhotos) (-6).dp else 8.dp
+            Box(modifier = Modifier.offset(y = cardOffset)) {
+                when (uiState.viewMode) {
+                    CalendarViewMode.MONTHLY -> {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp),
+                            shape = RoundedCornerShape(26.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                            ),
+                            shadowElevation = 4.dp
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp)) {
+                                WeekdayHeaderRow(
+                                    firstDayOfWeek = uiState.preferences.firstDayOfWeek,
+                                    isDark = isDark
                                 )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                HorizontalPager(
+                                    state = pagerState,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { page ->
+                                    val pageYm = pageToYearMonth(page)
+                                    MonthGridContent(
+                                        yearMonth = pageYm,
+                                        uiState = uiState,
+                                        isDark = isDark,
+                                        onSelectDate = onSelectDate
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                                HolidayLegendStrip(isDark = isDark)
                             }
                         }
                     }
-                }
 
-                CalendarViewMode.WEEKLY -> {
-                    WeeklyCalendarSection(
-                        uiState = uiState,
-                        isDark = isDark,
-                        onSelectDate = onSelectDate
-                    )
-                }
+                    CalendarViewMode.WEEKLY -> {
+                        WeeklyCalendarSection(
+                            uiState = uiState,
+                            isDark = isDark,
+                            onSelectDate = onSelectDate
+                        )
+                    }
 
-                CalendarViewMode.DAILY -> {
-                    DailyAgendaBanner(
-                        date = uiState.selectedDate,
-                        onPrevDay = { onSelectDate(uiState.selectedDate.minusDays(1)) },
-                        onNextDay = { onSelectDate(uiState.selectedDate.plusDays(1)) }
-                    )
-                }
+                    CalendarViewMode.DAILY -> {
+                        DailyAgendaBanner(
+                            date = uiState.selectedDate,
+                            buddhistEraYear = CalendarEngine.buddhistEraYear(uiState.selectedDate, vesakForCurrentYear),
+                            onPrevDay = { onSelectDate(uiState.selectedDate.minusDays(1)) },
+                            onNextDay = { onSelectDate(uiState.selectedDate.plusDays(1)) }
+                        )
+                    }
 
-                CalendarViewMode.ANNUAL -> {
-                    AnnualOverviewSection(
-                        year = uiState.currentMonth.year,
-                        uiState = uiState,
-                        isDark = isDark,
-                        onPrevYear = { onMonthChanged(YearMonth.of((uiState.currentMonth.year - 1).coerceAtLeast(1970), 1)) },
-                        onNextYear = { onMonthChanged(YearMonth.of((uiState.currentMonth.year + 1).coerceAtMost(2100), 1)) },
-                        onSelectMonth = { ym ->
-                            onMonthChanged(ym)
-                            onSelectDate(ym.atDay(1))
-                            onChangeViewMode(CalendarViewMode.MONTHLY)
-                        }
-                    )
+                    CalendarViewMode.ANNUAL -> {
+                        AnnualOverviewSection(
+                            year = uiState.currentMonth.year,
+                            uiState = uiState,
+                            isDark = isDark,
+                            onPrevYear = { onMonthChanged(YearMonth.of((uiState.currentMonth.year - 1).coerceAtLeast(1970), 1)) },
+                            onNextYear = { onMonthChanged(YearMonth.of((uiState.currentMonth.year + 1).coerceAtMost(2100), 1)) },
+                            onSelectMonth = { ym ->
+                                onMonthChanged(ym)
+                                onSelectDate(ym.atDay(1))
+                                onChangeViewMode(CalendarViewMode.MONTHLY)
+                            }
+                        )
+                    }
                 }
             }
         }
 
-        // Unverified Year Notice (Never fabricate holiday dates!)
+        // Unverified Year Notice
         if (!uiState.isYearVerified(uiState.currentMonth.year)) {
             item(key = "unverified_notice") {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    shape = RoundedCornerShape(14.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
                 ) {
                     Row(
@@ -283,9 +320,9 @@ fun HomeCalendarScreen(
             }
         }
 
-        // 4. Selected Date Detail Card (Holidays, Moon Phases & Personal Events)
+        // 4. Selected Date Detail Card
         item(key = "selected_date_card") {
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             SelectedDateDetailCard(
                 selectedDate = uiState.selectedDate,
                 holidays = selectedHolidays,
@@ -297,7 +334,7 @@ fun HomeCalendarScreen(
             )
         }
 
-        // 5. Next Poya Day & Next Public Holiday Spotlight Cards
+        // 5. Luxury Gradient Next Poya & Next Holiday Spotlight Cards
         item(key = "sri_lanka_spotlight") {
             Spacer(modifier = Modifier.height(12.dp))
             Row(
@@ -344,6 +381,7 @@ fun HomeCalendarScreen(
 private fun MonthlyHeroBanner(
     currentMonth: YearMonth,
     today: LocalDate,
+    buddhistEraYear: Int,
     showPhotos: Boolean,
     monthTheme: lk.dinadasuna.calendar.data.model.MonthlyThemeInfo,
     onOpenPicker: () -> Unit,
@@ -353,16 +391,17 @@ private fun MonthlyHeroBanner(
 ) {
     val strings = LocalStrings.current
     val bgColor = MaterialTheme.colorScheme.background
+    val beBadge = formatBuddhistEraLabel(buddhistEraYear, strings.language)
 
     if (showPhotos) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(230.dp)
+                .height(268.dp)
         ) {
             Crossfade(
                 targetState = monthTheme.photoRes,
-                animationSpec = tween(durationMillis = 600),
+                animationSpec = tween(durationMillis = 650),
                 label = "monthlyPhotoCrossfade"
             ) { photoRes ->
                 Image(
@@ -373,16 +412,17 @@ private fun MonthlyHeroBanner(
                 )
             }
 
-            // Soft top vignette for status bar readability + smooth bottom gradient fading into calendar background
+            // Cinema multi-stop gradient seamlessly melting photography into calendar background
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
                             colorStops = arrayOf(
-                                0.0f to Color.Black.copy(alpha = 0.45f),
-                                0.35f to Color.Transparent,
-                                0.72f to Color(monthTheme.tintScrimHex).copy(alpha = 0.55f),
+                                0.0f to Color.Black.copy(alpha = 0.54f),
+                                0.36f to Color.Black.copy(alpha = 0.08f),
+                                0.68f to Color(monthTheme.tintScrimHex).copy(alpha = 0.62f),
+                                0.90f to bgColor.copy(alpha = 0.94f),
                                 1.0f to bgColor
                             )
                         )
@@ -393,22 +433,40 @@ private fun MonthlyHeroBanner(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 30.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // Top row: Brand & Today jump pill
+                // Top Frosted Header Row: Brand + Buddhist Era Pill + Today Jump Pill
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
-                            text = strings.appName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = strings.appName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Color(0xFFF6D57A).copy(alpha = 0.22f),
+                                border = BorderStroke(0.8.dp, Color(0xFFF6D57A).copy(alpha = 0.55f))
+                            ) {
+                                Text(
+                                    text = beBadge,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFFFFEAB3),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                         Text(
                             text = strings.formatDateShort(today),
                             style = MaterialTheme.typography.labelSmall,
@@ -419,17 +477,18 @@ private fun MonthlyHeroBanner(
                     Surface(
                         onClick = onJumpToToday,
                         shape = RoundedCornerShape(50),
-                        color = Color.Black.copy(alpha = 0.38f)
+                        color = Color.Black.copy(alpha = 0.42f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Today,
                                 contentDescription = strings.today,
-                                tint = Color(0xFFF6D57A),
+                                tint = Color(0xFFF7D77E),
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
@@ -442,7 +501,7 @@ private fun MonthlyHeroBanner(
                     }
                 }
 
-                // Bottom row: Month/Year Selector + Scenic Caption + Prev/Next chevrons
+                // Bottom Editorial Title Row: Month/Year Selector + Scenic Caption + Frosted Arrows
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -451,7 +510,7 @@ private fun MonthlyHeroBanner(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable(onClick = onOpenPicker)
                             .padding(vertical = 2.dp)
                     ) {
@@ -461,49 +520,62 @@ private fun MonthlyHeroBanner(
                         ) {
                             Text(
                                 text = "${strings.monthName(currentMonth.monthValue)} ${currentMonth.year}",
-                                style = MaterialTheme.typography.headlineMedium,
+                                style = MaterialTheme.typography.displaySmall,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
                             Icon(
                                 imageVector = Icons.Rounded.KeyboardArrowDown,
                                 contentDescription = strings.jumpToMonthYear,
-                                tint = Color.White.copy(alpha = 0.9f),
-                                modifier = Modifier.size(22.dp)
+                                tint = Color(0xFFF7D77E),
+                                modifier = Modifier.size(24.dp)
                             )
                         }
-                        Text(
-                            text = monthTheme.localizedLocation(strings.language),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color(0xFFF6E7C1),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = null,
+                                tint = Color(0xFFF7D77E),
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = monthTheme.localizedLocation(strings.language),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color(0xFFF9EBC5),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Surface(
                             onClick = onPrevMonth,
                             shape = CircleShape,
-                            color = Color.Black.copy(alpha = 0.35f)
+                            color = Color.Black.copy(alpha = 0.42f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.ChevronLeft,
                                 contentDescription = null,
                                 tint = Color.White,
-                                modifier = Modifier.padding(7.dp).size(20.dp)
+                                modifier = Modifier.padding(8.dp).size(20.dp)
                             )
                         }
                         Surface(
                             onClick = onNextMonth,
                             shape = CircleShape,
-                            color = Color.Black.copy(alpha = 0.35f)
+                            color = Color.Black.copy(alpha = 0.42f),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f))
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.ChevronRight,
                                 contentDescription = null,
                                 tint = Color.White,
-                                modifier = Modifier.padding(7.dp).size(20.dp)
+                                modifier = Modifier.padding(8.dp).size(20.dp)
                             )
                         }
                     }
@@ -511,7 +583,6 @@ private fun MonthlyHeroBanner(
             }
         }
     } else {
-        // Simple clean non-photographic header when user disables monthly photographs
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = MaterialTheme.colorScheme.surface,
@@ -529,11 +600,27 @@ private fun MonthlyHeroBanner(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "${strings.appName} • ${strings.formatDateShort(today)}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "${strings.appName} • ${strings.formatDateShort(today)}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Text(
+                                text = beBadge,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                     TextButton(onClick = onJumpToToday) {
                         Text(strings.today, fontWeight = FontWeight.Bold)
                     }
@@ -580,8 +667,10 @@ private fun ViewModeSelectorRow(
     val strings = LocalStrings.current
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+        shadowElevation = 2.dp
     ) {
         Row(
             modifier = Modifier.padding(4.dp),
@@ -589,20 +678,30 @@ private fun ViewModeSelectorRow(
         ) {
             CalendarViewMode.entries.forEach { mode ->
                 val selected = mode == activeMode
+                val bg by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    animationSpec = tween(220),
+                    label = "viewModeBg"
+                )
+                val fg by animateColorAsState(
+                    targetValue = if (selected) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(220),
+                    label = "viewModeFg"
+                )
                 Surface(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable { onSelect(mode) },
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+                    shape = RoundedCornerShape(12.dp),
+                    color = bg
                 ) {
                     Text(
                         text = strings.calendarViewLabel(mode),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = fg,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
@@ -627,7 +726,7 @@ private fun WeekdayHeaderRow(
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 color = if (isSunday) {
                     if (isDark) HolidayIndicatorColors.PublicRedDark else HolidayIndicatorColors.PublicRedLight
                 } else MaterialTheme.colorScheme.onSurfaceVariant
@@ -663,12 +762,16 @@ private fun MonthGridContent(
     }
 
     val todayEmerald = if (isDark) HolidayIndicatorColors.TodayEmeraldDark else HolidayIndicatorColors.TodayEmeraldLight
+    val todayGradient = Brush.linearGradient(
+        colors = if (isDark) listOf(Color(0xFF56DDA9), Color(0xFF2FA87C))
+        else listOf(Color(0xFF0E7D5C), Color(0xFF07543D))
+    )
     val poyaGold = if (isDark) HolidayIndicatorColors.PoyaGoldDark else HolidayIndicatorColors.PoyaGoldLight
     val publicRed = if (isDark) HolidayIndicatorColors.PublicRedDark else HolidayIndicatorColors.PublicRedLight
     val bankBlue = if (isDark) HolidayIndicatorColors.BankBlueDark else HolidayIndicatorColors.BankBlueLight
     val mercPurple = if (isDark) HolidayIndicatorColors.MercantilePurpleDark else HolidayIndicatorColors.MercantilePurpleLight
 
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         cells.chunked(7).forEach { week ->
             Row(modifier = Modifier.fillMaxWidth()) {
                 week.forEach { cell ->
@@ -682,23 +785,38 @@ private fun MonthGridContent(
                     val hasMercantile = dayHolidays.any { it.isMercantile }
 
                     val dayNumberColor = when {
-                        cell.isToday -> if (isDark) Color(0xFF062017) else Color.White
-                        !cell.isCurrentMonth -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f)
+                        cell.isToday -> if (isDark) Color(0xFF052016) else Color.White
+                        !cell.isCurrentMonth -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
                         hasPoya -> poyaGold
                         hasPublic || cell.date.dayOfWeek == DayOfWeek.SUNDAY -> publicRed
                         else -> MaterialTheme.colorScheme.onSurface
                     }
 
+                    val cellBackground = when {
+                        isSelected && !cell.isToday -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        hasPoya && cell.isCurrentMonth && !cell.isToday -> poyaGold.copy(alpha = if (isDark) 0.14f else 0.11f)
+                        else -> Color.Transparent
+                    }
+
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(cellBackground)
                             .clickable { onSelectDate(cell.date) }
                             .then(
                                 if (isSelected && !cell.isToday) {
-                                    Modifier
-                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f))
-                                        .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                                    Modifier.border(
+                                        1.5.dp,
+                                        MaterialTheme.colorScheme.primary,
+                                        RoundedCornerShape(14.dp)
+                                    )
+                                } else if (hasPoya && cell.isCurrentMonth && !cell.isToday) {
+                                    Modifier.border(
+                                        0.8.dp,
+                                        poyaGold.copy(alpha = 0.4f),
+                                        RoundedCornerShape(14.dp)
+                                    )
                                 } else Modifier
                             )
                             .padding(vertical = 5.dp),
@@ -706,11 +824,14 @@ private fun MonthGridContent(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
+                                .size(31.dp)
                                 .then(
-                                    if (cell.isToday) Modifier.background(todayEmerald)
-                                    else Modifier
+                                    if (cell.isToday) {
+                                        Modifier
+                                            .shadow(4.dp, CircleShape, ambientColor = todayEmerald, spotColor = todayEmerald)
+                                            .clip(CircleShape)
+                                            .background(todayGradient)
+                                    } else Modifier.clip(CircleShape)
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
@@ -722,7 +843,8 @@ private fun MonthGridContent(
                             )
                         }
 
-                        // Compact accessible indicator strip (Poya moon + category dots + personal event dots)
+                        Spacer(modifier = Modifier.height(2.dp))
+
                         Row(
                             modifier = Modifier.height(10.dp),
                             horizontalArrangement = Arrangement.spacedBy(2.5.dp),
@@ -731,7 +853,7 @@ private fun MonthGridContent(
                             if (hasPoya) {
                                 MoonPhaseIcon(
                                     phase = MoonPhaseType.FULL_MOON,
-                                    size = 8.dp,
+                                    size = 9.dp,
                                     goldColor = poyaGold
                                 )
                             }
@@ -754,11 +876,54 @@ private fun MonthGridContent(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HolidayLegendStrip(isDark: Boolean) {
+    val strings = LocalStrings.current
+    val poyaGold = if (isDark) HolidayIndicatorColors.PoyaGoldDark else HolidayIndicatorColors.PoyaGoldLight
+    val publicRed = if (isDark) HolidayIndicatorColors.PublicRedDark else HolidayIndicatorColors.PublicRedLight
+    val bankBlue = if (isDark) HolidayIndicatorColors.BankBlueDark else HolidayIndicatorColors.BankBlueLight
+    val mercPurple = if (isDark) HolidayIndicatorColors.MercantilePurpleDark else HolidayIndicatorColors.MercantilePurpleLight
+    val todayEmerald = if (isDark) HolidayIndicatorColors.TodayEmeraldDark else HolidayIndicatorColors.TodayEmeraldLight
+
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        LegendItem(label = strings.classificationLabel(HolidayClassification.POYA), color = poyaGold, isMoon = true)
+        LegendItem(label = strings.classificationLabel(HolidayClassification.PUBLIC), color = publicRed)
+        LegendItem(label = strings.classificationLabel(HolidayClassification.MERCANTILE), color = mercPurple)
+        LegendItem(label = strings.classificationLabel(HolidayClassification.BANK), color = bankBlue)
+        LegendItem(label = strings.today, color = todayEmerald)
+    }
+}
+
+@Composable
+private fun LegendItem(label: String, color: Color, isMoon: Boolean = false) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.padding(horizontal = 4.dp)
+    ) {
+        if (isMoon) {
+            MoonPhaseIcon(phase = MoonPhaseType.FULL_MOON, size = 9.dp, goldColor = color)
+        } else {
+            IndicatorDot(color)
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
 @Composable
 private fun IndicatorDot(color: Color) {
     Box(
         modifier = Modifier
-            .size(5.dp)
+            .size(5.5.dp)
             .clip(CircleShape)
             .background(color)
     )
@@ -780,11 +945,12 @@ private fun WeeklyCalendarSection(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 2.dp
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        shadowElevation = 3.dp
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -796,14 +962,14 @@ private fun WeeklyCalendarSection(
                 Text(
                     text = "${strings.formatDateShort(weekDays.first())} — ${strings.formatDateShort(weekDays.last())}",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold
                 )
                 IconButton(onClick = { onSelectDate(uiState.selectedDate.plusWeeks(1)) }) {
                     Icon(Icons.Rounded.ChevronRight, contentDescription = null)
                 }
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 weekDays.forEach { day ->
                     val isSelected = day == uiState.selectedDate
                     val isToday = day == uiState.today
@@ -811,17 +977,17 @@ private fun WeeklyCalendarSection(
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .clickable { onSelectDate(day) },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = when {
                             isToday -> todayEmerald
                             isSelected -> MaterialTheme.colorScheme.primaryContainer
-                            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
                         }
                     ) {
                         Column(
-                            modifier = Modifier.padding(vertical = 10.dp),
+                            modifier = Modifier.padding(vertical = 11.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -838,7 +1004,7 @@ private fun WeeklyCalendarSection(
                                 color = if (isToday) Color.White else MaterialTheme.colorScheme.onSurface
                             )
                             if (holidays.any { it.isPoya }) {
-                                MoonPhaseIcon(phase = MoonPhaseType.FULL_MOON, size = 9.dp)
+                                MoonPhaseIcon(phase = MoonPhaseType.FULL_MOON, size = 10.dp)
                             } else if (holidays.isNotEmpty()) {
                                 IndicatorDot(if (isDark) HolidayIndicatorColors.PublicRedDark else HolidayIndicatorColors.PublicRedLight)
                             }
@@ -853,6 +1019,7 @@ private fun WeeklyCalendarSection(
 @Composable
 private fun DailyAgendaBanner(
     date: LocalDate,
+    buddhistEraYear: Int,
     onPrevDay: () -> Unit,
     onNextDay: () -> Unit
 ) {
@@ -861,14 +1028,15 @@ private fun DailyAgendaBanner(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
-        shadowElevation = 2.dp
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        shadowElevation = 3.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 14.dp),
+                .padding(horizontal = 12.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -884,6 +1052,12 @@ private fun DailyAgendaBanner(
                 Text(
                     text = strings.formatDateFull(date),
                     style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = formatBuddhistEraLabel(buddhistEraYear, strings.language),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -916,9 +1090,10 @@ private fun AnnualOverviewSection(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 1.dp
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            shadowElevation = 2.dp
         ) {
             Row(
                 modifier = Modifier
@@ -963,59 +1138,72 @@ private fun AnnualOverviewSection(
                 rowMonths.forEach { ym ->
                     val monthHolidays = yearHolidays[ym.monthValue].orEmpty()
                     val isCurrent = ym == YearMonth.from(uiState.today)
+                    val themeInfo = MonthlyThemeCatalog.forMonth(ym.monthValue)
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable { onSelectMonth(ym) }
-                            .then(
-                                if (isCurrent) Modifier.border(
-                                    1.5.dp,
-                                    MaterialTheme.colorScheme.primary,
-                                    RoundedCornerShape(16.dp)
-                                ) else Modifier
-                            ),
-                        shape = RoundedCornerShape(16.dp),
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable { onSelectMonth(ym) },
+                        shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        shadowElevation = 1.dp
+                        border = BorderStroke(
+                            if (isCurrent) 1.5.dp else 1.dp,
+                            if (isCurrent) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                        ),
+                        shadowElevation = 2.dp
                     ) {
-                        Column(
-                            modifier = Modifier.padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = strings.monthName(ym.monthValue),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isCurrent) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${ym.lengthOfMonth()} d",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                        Column {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
                             ) {
-                                if (monthHolidays.any { it.isPoya }) {
-                                    MoonPhaseIcon(
-                                        phase = MoonPhaseType.FULL_MOON,
-                                        size = 11.dp,
-                                        goldColor = if (isDark) HolidayIndicatorColors.PoyaGoldDark
-                                        else HolidayIndicatorColors.PoyaGoldLight
-                                    )
-                                }
-                                if (monthHolidays.isNotEmpty()) {
+                                Image(
+                                    painter = painterResource(id = themeInfo.photoRes),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.25f))
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = strings.monthName(ym.monthValue),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isCurrent) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (monthHolidays.any { it.isPoya }) {
+                                        MoonPhaseIcon(
+                                            phase = MoonPhaseType.FULL_MOON,
+                                            size = 11.dp,
+                                            goldColor = if (isDark) HolidayIndicatorColors.PoyaGoldDark
+                                            else HolidayIndicatorColors.PoyaGoldLight
+                                        )
+                                    }
                                     Text(
-                                        text = "${monthHolidays.size}",
+                                        text = if (monthHolidays.isNotEmpty()) "${monthHolidays.size}" else "${ym.lengthOfMonth()}d",
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isDark) HolidayIndicatorColors.PublicRedDark
-                                        else HolidayIndicatorColors.PublicRedLight
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (monthHolidays.isNotEmpty()) {
+                                            if (isDark) HolidayIndicatorColors.PublicRedDark
+                                            else HolidayIndicatorColors.PublicRedLight
+                                        } else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -1042,8 +1230,9 @@ private fun SelectedDateDetailCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -1058,7 +1247,8 @@ private fun SelectedDateDetailCard(
                     Text(
                         text = strings.selectedDateEventsTitle,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = strings.formatDateFull(selectedDate),
@@ -1068,7 +1258,7 @@ private fun SelectedDateDetailCard(
                 }
                 FilledTonalButton(
                     onClick = onAddEvent,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -1077,30 +1267,24 @@ private fun SelectedDateDetailCard(
                 }
             }
 
-            // Moon Phase on Selected Date
             moonPhases.forEach { phase ->
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        MoonPhaseIcon(
-                            phase = phase.phase,
-                            size = 20.dp,
-                            goldColor = if (isDark) HolidayIndicatorColors.PoyaGoldDark
-                            else HolidayIndicatorColors.PoyaGoldLight
-                        )
+                        LunarNightMedallion(phase = phase.phase, size = 36.dp)
                         Column {
                             Text(
                                 text = strings.moonPhaseLabel(phase.phase),
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Bold
                             )
                             Text(
                                 text = "${phase.timeSlst} SLST" + (phase.note?.let { " • $it" } ?: ""),
@@ -1112,37 +1296,47 @@ private fun SelectedDateDetailCard(
                 }
             }
 
-            // Verified Holidays on Selected Date (supports multiple holidays on same date!)
             holidays.forEach { holiday ->
+                val accent = if (holiday.isPoya) {
+                    if (isDark) HolidayIndicatorColors.PoyaGoldDark else HolidayIndicatorColors.PoyaGoldLight
+                } else {
+                    if (isDark) HolidayIndicatorColors.PublicRedDark else HolidayIndicatorColors.PublicRedLight
+                }
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = holiday.localizedName(strings.language),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                    Row(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .width(4.dp)
+                                .height(56.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(accent)
                         )
-                        HolidayClassificationsRow(
-                            classifications = holiday.classifications,
-                            isDark = isDark
-                        )
-                        Text(
-                            text = holiday.localizedDescription(strings.language),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = holiday.localizedName(strings.language),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            HolidayClassificationsRow(
+                                classifications = holiday.classifications,
+                                isDark = isDark
+                            )
+                            Text(
+                                text = holiday.localizedDescription(strings.language),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
 
-            // Personal Events on Selected Date
             if (events.isEmpty()) {
                 if (holidays.isEmpty() && moonPhases.isEmpty()) {
                     Text(
@@ -1177,28 +1371,40 @@ private fun SpotlightHolidayCard(
         if (isDark) HolidayIndicatorColors.PublicRedDark else HolidayIndicatorColors.PublicRedLight
     }
 
-    Card(
-        modifier = modifier.clickable(enabled = holiday != null, onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    val cardBrush = if (isPoya) {
+        if (isDark) Brush.linearGradient(listOf(Color(0xFF282213), Color(0xFF171E1B)))
+        else Brush.linearGradient(listOf(Color(0xFFFFF8E8), Color(0xFFFFFDF8)))
+    } else {
+        if (isDark) Brush.linearGradient(listOf(Color(0xFF2A181A), Color(0xFF171E1B)))
+        else Brush.linearGradient(listOf(Color(0xFFFFF1F1), Color(0xFFFFFDF8)))
+    }
+
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(enabled = holiday != null, onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, accent.copy(alpha = if (isDark) 0.35f else 0.25f)),
+        shadowElevation = 2.dp
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier
+                .background(cardBrush)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (isPoya) {
-                    MoonPhaseIcon(phase = MoonPhaseType.FULL_MOON, size = 14.dp, goldColor = accent)
+                    MoonPhaseIcon(phase = MoonPhaseType.FULL_MOON, size = 15.dp, goldColor = accent)
                 } else {
                     Icon(
                         imageVector = Icons.Rounded.CalendarMonth,
                         contentDescription = null,
                         tint = accent,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                 }
                 Text(
@@ -1231,14 +1437,14 @@ private fun SpotlightHolidayCard(
                 )
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = accent.copy(alpha = 0.14f)
+                    color = accent.copy(alpha = if (isDark) 0.22f else 0.14f)
                 ) {
                     Text(
                         text = countdown,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = accent,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                     )
                 }
             } else {
@@ -1264,8 +1470,9 @@ private fun TodayAndUpcomingSummaryCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
@@ -1274,25 +1481,19 @@ private fun TodayAndUpcomingSummaryCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.NotificationsActive,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "${strings.todaysEventsTitle} & ${strings.upcomingRemindersTitle}",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                TintedIconBadge(
+                    icon = Icons.Rounded.NotificationsActive,
+                    tint = MaterialTheme.colorScheme.primary,
+                    size = 34.dp
+                )
+                Text(
+                    text = "${strings.todaysEventsTitle} & ${strings.upcomingRemindersTitle}",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
             }
 
             if (todaysEvents.isEmpty() && upcomingEvents.isEmpty()) {
@@ -1307,7 +1508,7 @@ private fun TodayAndUpcomingSummaryCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     TextButton(onClick = onAddEvent) {
-                        Text(strings.addEvent)
+                        Text(strings.addEvent, fontWeight = FontWeight.SemiBold)
                     }
                 }
             } else {
@@ -1332,9 +1533,9 @@ private fun EventMiniRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
     ) {
         Row(
@@ -1345,7 +1546,7 @@ private fun EventMiniRow(
             Box(
                 modifier = Modifier
                     .width(4.dp)
-                    .height(34.dp)
+                    .height(36.dp)
                     .clip(RoundedCornerShape(4.dp))
                     .background(Color(occurrence.event.colorArgb))
             )

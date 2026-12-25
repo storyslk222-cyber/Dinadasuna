@@ -30,6 +30,16 @@ object CalendarEngine {
 
     fun daysInMonth(year: Int, month: Int): Int = YearMonth.of(year, month).lengthOfMonth()
 
+    /**
+     * Computes the traditional Sri Lankan Buddhist Era (බුද්ධ වර්ෂ / BE) year.
+     * In Sri Lanka, the Buddhist Era increments on Vesak Full Moon Poya Day
+     * (year + 543 prior to Vesak Poya; year + 544 on and after Vesak Poya).
+     */
+    fun buddhistEraYear(date: LocalDate, vesakPoyaDate: LocalDate? = null): Int {
+        val vesak = vesakPoyaDate ?: LocalDate.of(date.year, 5, 15)
+        return if (!date.isBefore(vesak)) date.year + 544 else date.year + 543
+    }
+
     fun orderedDaysOfWeek(firstDayOfWeek: FirstDayOfWeekOption): List<DayOfWeek> =
         when (firstDayOfWeek) {
             FirstDayOfWeekOption.SUNDAY -> listOf(

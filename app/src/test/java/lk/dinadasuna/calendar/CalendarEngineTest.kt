@@ -63,4 +63,12 @@ class CalendarEngineTest {
         assertEquals(YearMonth.of(2027, 12), months.last())
         assertEquals("Asia/Colombo", CalendarEngine.SRI_LANKA_ZONE.id)
     }
+
+    @Test
+    fun buddhistEraIncrementsOnVesakPoya() {
+        val vesak2027 = LocalDate.of(2027, 5, 19)
+        assertEquals(2570, CalendarEngine.buddhistEraYear(LocalDate.of(2027, 5, 18), vesak2027))
+        assertEquals(2571, CalendarEngine.buddhistEraYear(LocalDate.of(2027, 5, 19), vesak2027))
+        assertEquals(2571, CalendarEngine.buddhistEraYear(LocalDate.of(2027, 12, 25), vesak2027))
+    }
 }

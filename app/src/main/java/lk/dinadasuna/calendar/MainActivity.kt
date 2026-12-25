@@ -152,31 +152,36 @@ private fun DinadasunaRoot(viewModel: DinadasunaViewModel) {
                 }
             },
             bottomBar = {
-                NavigationBar(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 4.dp
-                ) {
-                    AppTab.entries.forEach { tab ->
-                        val label = when (tab) {
-                            AppTab.CALENDAR -> strings.navCalendar
-                            AppTab.EVENTS -> strings.navEvents
-                            AppTab.HOLIDAYS -> strings.navHolidays
-                            AppTab.REMINDERS -> strings.navReminders
-                            AppTab.SETTINGS -> strings.navSettings
-                        }
-                        NavigationBarItem(
-                            selected = activeTab == tab,
-                            onClick = { activeTab = tab },
-                            icon = { Icon(imageVector = tab.icon, contentDescription = label) },
-                            label = {
-                                Text(
-                                    text = label,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.labelSmall
-                                )
+                androidx.compose.foundation.layout.Column {
+                    androidx.compose.material3.HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                    )
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp
+                    ) {
+                        AppTab.entries.forEach { tab ->
+                            val label = when (tab) {
+                                AppTab.CALENDAR -> strings.navCalendar
+                                AppTab.EVENTS -> strings.navEvents
+                                AppTab.HOLIDAYS -> strings.navHolidays
+                                AppTab.REMINDERS -> strings.navReminders
+                                AppTab.SETTINGS -> strings.navSettings
                             }
-                        )
+                            NavigationBarItem(
+                                selected = activeTab == tab,
+                                onClick = { activeTab = tab },
+                                icon = { Icon(imageVector = tab.icon, contentDescription = label) },
+                                label = {
+                                    Text(
+                                        text = label,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -245,6 +250,10 @@ private fun DinadasunaRoot(viewModel: DinadasunaViewModel) {
                         onFirstDayChange = viewModel::setFirstDayOfWeek,
                         onToggleHolidayFilter = viewModel::toggleHolidayCategory,
                         onOpenRemindersTab = { activeTab = AppTab.REMINDERS },
+                        onPreviewMonthTheme = { monthNum ->
+                            val targetYear = uiState.currentMonth.year
+                            viewModel.openDateOnCalendar(LocalDate.of(targetYear, monthNum, 1))
+                        },
                         onExportBackup = viewModel::exportBackupToUri,
                         onImportBackup = viewModel::importBackupFromUri,
                         onImportHolidayUpdate = viewModel::importHolidayDatasetUpdateFromUri

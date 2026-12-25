@@ -3,6 +3,8 @@ package lk.dinadasuna.calendar.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +21,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,9 +58,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import lk.dinadasuna.calendar.BuildConfig
 import lk.dinadasuna.calendar.data.model.AccentPreset
@@ -67,6 +76,7 @@ import lk.dinadasuna.calendar.data.model.MonthlyThemeCatalog
 import lk.dinadasuna.calendar.data.model.ThemeMode
 import lk.dinadasuna.calendar.localization.LocalStrings
 import lk.dinadasuna.calendar.ui.DinadasunaUiState
+import lk.dinadasuna.calendar.ui.components.TintedIconBadge
 
 private enum class SettingsDialogType {
     NONE, PREMIUM, PRIVACY, CREDITS, ABOUT
@@ -84,6 +94,7 @@ fun SettingsScreen(
     onFirstDayChange: (FirstDayOfWeekOption) -> Unit,
     onToggleHolidayFilter: (HolidayClassification) -> Unit,
     onOpenRemindersTab: () -> Unit,
+    onPreviewMonthTheme: (Int) -> Unit,
     onExportBackup: (Uri) -> Unit,
     onImportBackup: (Uri) -> Unit,
     onImportHolidayUpdate: (Uri) -> Unit
@@ -133,26 +144,97 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item(key = "settings_title") {
-            Text(
-                text = strings.navSettings,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = strings.navSettings,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "${strings.appName} • v${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
+        // Interactive 12-Month Sri Lankan Photographic Themes Gallery Preview
+        item(key = "monthly_theme_gallery") {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(vertical = 2.dp)
+            ) {
+                items(MonthlyThemeCatalog.themes, key = { it.monthNumber }) { theme ->
+                    val isCurrentMonth = uiState.currentMonth.monthValue == theme.monthNumber
+                    Surface(
+                        modifier = Modifier
+                            .width(146.dp)
+                            .height(92.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable { onPreviewMonthTheme(theme.monthNumber) },
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(
+                            if (isCurrentMonth) 2.dp else 1.dp,
+                            if (isCurrentMonth) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                        ),
+                        shadowElevation = 2.dp
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            Image(
+                                painter = painterResource(id = theme.photoRes),
+                                contentDescription = theme.localizedTitle(strings.language),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))
+                                        )
+                                    )
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                            ) {
+                                Text(
+                                    text = strings.monthName(theme.monthNumber),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = theme.localizedLocation(strings.language),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFF7E4B4),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Section 1: Personalization & Appearance
         item(key = "sec_personalization") {
             SectionLabel(strings.sectionPersonalization)
             Card(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Language selector
                     Text(strings.settingLanguage, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppLanguage.entries.forEach { lang ->
@@ -166,7 +248,6 @@ fun SettingsScreen(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                    // Light / Dark / System Mode
                     Text(strings.settingAppearance, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ThemeMode.entries.forEach { mode ->
@@ -180,7 +261,6 @@ fun SettingsScreen(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                    // Monthly Photographs toggle
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -206,7 +286,6 @@ fun SettingsScreen(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                    // Accent color palette
                     Text(strings.settingAccentColor, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -231,7 +310,6 @@ fun SettingsScreen(
 
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                    // Font Size
                     Text(strings.settingFontSize, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FontScaleOption.entries.forEach { opt ->
@@ -250,8 +328,9 @@ fun SettingsScreen(
         item(key = "sec_calendar") {
             SectionLabel(strings.sectionCalendar)
             Card(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(
@@ -315,8 +394,9 @@ fun SettingsScreen(
         item(key = "sec_data_privacy") {
             SectionLabel(strings.sectionDataPrivacy)
             Card(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -341,6 +421,7 @@ fun SettingsScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     SettingsActionRow(
                         icon = Icons.Rounded.WorkspacePremium,
+                        tint = MaterialTheme.colorScheme.secondary,
                         title = strings.settingPremiumTier,
                         subtitle = uiState.billingState.currentTier.name,
                         onClick = { activeDialog = SettingsDialogType.PREMIUM }
@@ -359,8 +440,9 @@ fun SettingsScreen(
         item(key = "sec_about") {
             SectionLabel(strings.sectionAbout)
             Card(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(22.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
             ) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -398,22 +480,18 @@ private fun SettingsActionRow(
     icon: ImageVector,
     title: String,
     subtitle: String? = null,
+    tint: Color = MaterialTheme.colorScheme.primary,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
+            .padding(vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(22.dp)
-        )
+        TintedIconBadge(icon = icon, tint = tint, size = 36.dp)
         Column(modifier = Modifier.weight(1f)) {
             Text(text = title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             if (subtitle != null) {
@@ -440,6 +518,7 @@ private fun PremiumTierDialog(
     val strings = LocalStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
         title = { Text(strings.settingPremiumTier, fontWeight = FontWeight.Bold) },
         text = {
             Column(
@@ -491,6 +570,7 @@ private fun InfoTextDialog(
     val strings = LocalStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
         title = { Text(title, fontWeight = FontWeight.Bold) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -508,6 +588,7 @@ private fun PhotoCreditsDialog(onDismiss: () -> Unit) {
     val strings = LocalStrings.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
         title = { Text(strings.settingPhotoCredits, fontWeight = FontWeight.Bold) },
         text = {
             Column(
@@ -516,7 +597,7 @@ private fun PhotoCreditsDialog(onDismiss: () -> Unit) {
             ) {
                 MonthlyThemeCatalog.themes.forEach { theme ->
                     Text(
-                        text = "${strings.monthName(theme.monthNumber)}: ${theme.localizedLocation(strings.language)}\nOriginal AI-generated offline asset for Dinadasuna V1.0",
+                        text = "${strings.monthName(theme.monthNumber)}: ${theme.localizedLocation(strings.language)}\nOriginal AI-generated offline asset for Dinadasuna",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -542,6 +623,7 @@ private fun AboutAndSourcesDialog(
     val meta = uiState.holidayMetadata
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
         title = { Text("${strings.appName} — Dinadasuna V${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold) },
         text = {
             Column(
